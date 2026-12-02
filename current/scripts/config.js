@@ -1,5 +1,5 @@
 export const config = {
-  csvPath: 'csv/sites.csv',
+  sitesPath: 'data/sites.yaml',
   mapCenter: [47.65544, -122.30508],
   mapZoom: 12,
   fitPadding: [30, 30],

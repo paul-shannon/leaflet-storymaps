@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storymap site editor</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>Storymap site editor</h1>
+  <span id="status" class="status" role="status"></span>
+  <button id="summary" type="button" class="summary" hidden></button>
+  <span class="spacer"></span>
+  <a href="../index.html" target="storymap" class="btn">Open storymap ↗</a>
+  <button id="saveBtn" type="button" class="btn primary" disabled>Save</button>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main class="layout">
+  <aside class="sidebar" aria-label="Sites">
+    <div class="side-tools">
+      <input id="search" type="search" placeholder="Filter by title, artist, category" aria-label="Filter sites">
+      <label class="only-problems"><input id="onlyProblems" type="checkbox"> Only sites with problems</label>
+      <button id="addBtn" type="button" class="btn">+ Add a site</button>
+    </div>
+    <ol id="siteList" class="site-list"></ol>
+  </aside>
+
+  <section id="editorPane" class="pane" aria-live="polite">
+    <p id="empty" class="empty">Choose a site on the left, or add a new one.</p>
+
+    <form id="form" hidden autocomplete="off" novalidate>
+      <div class="form-head">
+        <h2 id="formTitle"></h2>
+        <div class="form-actions">
+          <button type="button" id="upBtn" class="btn small" title="Move earlier in the gallery">↑ Move up</button>
+          <button type="button" id="downBtn" class="btn small" title="Move later in the gallery">↓ Move down</button>
+          <button type="button" id="revertBtn" class="btn small">Undo changes to this site</button>
+          <button type="button" id="deleteBtn" class="btn small danger">Delete site</button>
+        </div>
+      </div>
+
+      <ul id="checks" class="checks" aria-label="Checks for this site"></ul>
+
+      <fieldset>
+        <legend>About the work</legend>
+        <div class="row">
+          <label class="field grow" data-field="title">Title <span class="req">required</span>
+            <input name="title" type="text"></label>
+          <label class="field grow" data-field="artist">Artist
+            <input name="artist" type="text" list="artistList"></label>
+        </div>
+        <div class="field" data-field="categories">
+          <span class="label">Categories <span class="hint">each becomes a filter button on the map</span></span>
+          <div class="chips" id="chips">
+            <input id="catInput" type="text" list="catList" placeholder="Type a category and press Enter" aria-label="Add category">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Location</legend>
+        <div class="row">
+          <label class="field" data-field="lat">Latitude <span class="req">required</span>
+            <input name="lat" type="text" inputmode="decimal" placeholder="47.6062"></label>
+          <label class="field" data-field="lng">Longitude <span class="req">required</span>
+            <input name="lng" type="text" inputmode="decimal" placeholder="-122.3321"></label>
+          <div class="field grow">
+            <label for="geoInput">Find an address</label>
+            <div class="geo">
+              <input id="geoInput" type="search" placeholder="e.g. 4721 Rainier Ave S, Seattle">
+              <button type="button" id="geoBtn" class="btn small">Search</button>
+            </div>
+          </div>
+        </div>
+        <ul id="geoResults" class="geo-results" hidden></ul>
+        <p class="hint">Click the map or drag the pin to set the location. You can also paste
+          “47.5605, -122.2873” (as copied from Google Maps) into either box.</p>
+        <div id="miniMap" class="mini-map"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Images</legend>
+        <div class="images">
+          <div class="img-col">
+            <label class="field" data-field="image">Image
+              <input name="image" type="text" list="mediaList" placeholder="media/name.jpg"></label>
+            <img id="imgPreview" class="img-preview" alt="">
+          </div>
+          <div class="img-col">
+            <label class="field" data-field="thumbnail">Thumbnail <span class="hint">blank = use the image</span>
+              <input name="thumbnail" type="text" list="mediaList" placeholder="media/name-thumb.jpg"></label>
+            <img id="thumbPreview" class="img-preview thumb" alt="">
+          </div>
+        </div>
+        <label class="upload btn">Upload a new image…
+          <input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+        <span class="hint">Resized to 1600 px plus a 400 px thumbnail, location data removed, saved in media/.</span>
+        <span id="uploadStatus" class="hint" role="status"></span>
+        <label class="field" data-field="alt">Alt text <span class="hint">one sentence describing the image, for screen readers</span>
+          <input name="alt" type="text"></label>
+      </fieldset>
+
+      <fieldset class="desc-set">
+        <legend>Description</legend>
+        <div class="desc-grid">
+          <div class="field" data-field="description">
+            <div class="toolbar" role="toolbar" aria-label="Formatting">
+              <button type="button" data-wrap="strong" title="Bold"><b>B</b></button>
+              <button type="button" data-wrap="em" title="Italic"><i>I</i></button>
+              <button type="button" data-link title="Link">Link</button>
+              <button type="button" data-list title="Bulleted list">• List</button>
+              <button type="button" data-wrap="blockquote" title="Quotation block">“ Quote</button>
+              <span class="hint">Blank line = new paragraph. HTML allowed.</span>
+            </div>
+            <textarea name="description" rows="18" aria-label="Description"></textarea>
+          </div>
+          <div class="preview" aria-label="Preview">
+            <div class="preview-label">Preview, as visitors see it</div>
+            <img id="pvImg" alt="">
+            <h3 id="pvTitle"></h3>
+            <p id="pvArtist" class="pv-artist"></p>
+            <div id="pvText" class="pv-text"></div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Credits <span class="hint">(optional, shown under the description)</span></legend>
+        <div class="row">
+          <label class="field grow" data-field="credit">Credit line <input name="credit" type="text"></label>
+          <label class="field grow" data-field="permission">Permission <input name="permission" type="text"></label>
+        </div>
+      </fieldset>
+    </form>
+  </section>
+</main>
+
+<datalist id="artistList"></datalist>
+<datalist id="catList"></datalist>
+<datalist id="mediaList"></datalist>
+
+<dialog id="msgDialog">
+  <h2 id="msgTitle"></h2>
+  <div id="msgBody"></div>
+  <div class="dialog-actions">
+    <button type="button" id="msgCancel" class="btn">Cancel</button>
+    <button type="button" id="msgOk" class="btn primary">OK</button>
+  </div>
+</dialog>
+
+<script type="module" src="editor.js"></script>
+</body>
+</html>

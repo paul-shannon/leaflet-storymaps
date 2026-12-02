@@ -3,9 +3,7 @@ import {StoryMarker} from './storyMarker.js';
 import {DetailView} from './detailView.js';
 import {Layout} from './layout.js';
 import {addLocateControl} from './locate.js';
-
-const clean = v => String(v ?? '').trim();
-const normalizeHeader = h => h.trim().toLowerCase().replace(/\s+/g, '');   // "Media Link" -> "medialink"
+import {loadSites} from './sites.js';
 
 export class Main {
   constructor() {
@@ -27,16 +25,19 @@ export class Main {
 
   async start() {
     try {
-      this.sites = await this.loadSites(config.csvPath);
+      const {sites, skipped} = await loadSites(config.sitesPath);
+      this.sites = sites;
+      this.skipped = skipped;
     } catch (e) {
-      console.error('Could not load', config.csvPath, e);
+      console.error('Could not load', config.sitesPath, e);
       this.notice('The artwork list could not be loaded. Please try again later.');
+      if (location.search.includes('debug')) this.notice(String(e.message || e));
       return;
     }
     if (this.skipped.length) {
-      console.warn('Skipped CSV lines with bad coordinates:', this.skipped);
+      console.warn('Skipped sites with bad coordinates:', this.skipped);
       if (location.search.includes('debug')) {
-        this.notice(`Skipped CSV lines with bad coordinates: ${this.skipped.join(', ')}`);
+        this.notice(`Skipped sites with bad coordinates: ${this.skipped.join(', ')}`);
       }
     }
     this.categories = [...new Set(this.sites.flatMap(s => s.categories))];
@@ -48,39 +49,6 @@ export class Main {
     this.fitToVisible();
     this.checkOverlaps();
     this.setActive(config.allLabel);
-  }
-
-  loadSites(path) {
-    return new Promise((resolve, reject) => {
-      Papa.parse(path, {
-        download: true, header: true, skipEmptyLines: true,
-        transformHeader: normalizeHeader,
-        complete: res => resolve(this.toSites(res.data)),
-        error: reject
-      });
-    });
-  }
-
-  toSites(rows) {
-    const sites = [];
-    rows.forEach((r, n) => {
-      const lat = parseFloat(r.latitude), lng = parseFloat(r.longitude);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) { this.skipped.push(n + 2); return; }  // +2: header row, 1-based
-      const image = clean(r.medialink);
-      sites.push({
-        title: clean(r.chapter) || 'Untitled',
-        lat, lng,
-        description: clean(r.description),
-        image,
-        thumbnail: clean(r.thumbnail) || image,
-        artist: clean(r.artist),
-        categories: clean(r.categories).split(';').map(clean).filter(Boolean),
-        alt: clean(r.alt),
-        credit: clean(r.credit),
-        permission: clean(r.permission)
-      });
-    });
-    return sites;
   }
 
   buildNav() {

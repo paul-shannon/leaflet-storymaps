@@ -1,5 +1,5 @@
 // One shared <dialog> for every artwork, filled on open.
-const ALLOWED = new Set(['P', 'BR', 'EM', 'I', 'STRONG', 'B', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE']);
+export const ALLOWED = new Set(['P', 'BR', 'EM', 'I', 'STRONG', 'B', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META']);
 const URL_RE = /(https?:\/\/[^\s<>"']*[^\s<>"'.,;:)])/;
 
@@ -69,7 +69,7 @@ export class DetailView {
     const img = this.q('.detail-img');
     img.hidden = !site.image;
     img.src = site.image;
-    img.alt = site.alt || site.title;            // CSV column "alt" wins; the title is the fallback
+    img.alt = site.alt || site.title;            // the site's "alt" text wins; the title is the fallback
     this.q('#detail-title').textContent = site.title;
     const artist = this.q('.detail-artist');
     artist.textContent = site.artist ? `By ${site.artist}` : '';

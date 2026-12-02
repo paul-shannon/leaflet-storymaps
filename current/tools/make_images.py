@@ -10,11 +10,11 @@ make_images.py -- prepare web images for the storymap, and audit what the CSV po
       Skips files that are already up to date; use --force to redo everything.
       Keep your full-size originals in 'originals' (outside the website folder).
 
-  python make_images.py audit csv/sites.csv .
-      Lists the image files each CSV row references: missing files, file size and pixel size,
+  python make_images.py audit data/sites.yaml .
+      Lists the image files each site references: missing files, file size and pixel size,
       and a warning for anything too heavy for a phone.
 
-Install:  pip install pillow
+Install:  pip install pillow pyyaml
 """
 import argparse, csv, shutil, sys
 from pathlib import Path
@@ -73,15 +73,24 @@ def build(src, dst, force):
               f'{thumb.name} {tw}x{th} {thumb.stat().st_size/1024:.0f} KB')
 
 
-def audit(csv_path, root):
+def read_sites(path):
+    """data/sites.yaml (or an old-style sites.csv) -> list of {'title', 'image', 'thumbnail'}."""
+    if str(path).endswith('.csv'):
+        with open(path, newline='', encoding='utf-8-sig') as fh:
+            norm = lambda r: {k.strip().lower().replace(' ', ''): (v or '').strip() for k, v in r.items()}
+            return [{'title': r.get('chapter', ''), 'image': r.get('medialink', ''), 'thumbnail': r.get('thumbnail', '')}
+                    for r in map(norm, csv.DictReader(fh))]
+    import yaml
+    with open(path, encoding='utf-8') as fh:
+        return [{k: str(s.get(k) or '').strip() for k in ('title', 'image', 'thumbnail')} for s in yaml.safe_load(fh) or []]
+
+
+def audit(sites_path, root):
     root = Path(root)
-    with open(csv_path, newline='', encoding='utf-8-sig') as fh:
-        rows = list(csv.DictReader(fh))
-    norm = lambda r: {k.strip().lower().replace(' ', ''): (v or '').strip() for k, v in r.items()}
-    limits = {'medialink': (800, 2000, 600), 'thumbnail': (150, 600, 280)}   # (max KB, max px, min px) before a warning
+    limits = {'image': (800, 2000, 600), 'thumbnail': (150, 600, 280)}   # (max KB, max px, min px) before a warning
     problems = 0
-    for n, r in enumerate(map(norm, rows), start=2):
-        print(f"\nCSV line {n}: {r.get('chapter', '')}")
+    for n, r in enumerate(read_sites(sites_path), start=1):
+        print(f"\nSite {n}: {r.get('title', '')}")
         for field, (max_kb, max_px, min_px) in limits.items():
             ref = r.get(field, '')
             if not ref:
@@ -106,6 +115,6 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     b = sub.add_parser('build'); b.add_argument('src'); b.add_argument('dst'); b.add_argument('--force', action='store_true')
-    a = sub.add_parser('audit'); a.add_argument('csv'); a.add_argument('root')
+    a = sub.add_parser('audit'); a.add_argument('sites'); a.add_argument('root')
     args = ap.parse_args()
-    build(args.src, args.dst, args.force) if args.cmd == 'build' else audit(args.csv, args.root)
+    build(args.src, args.dst, args.force) if args.cmd == 'build' else audit(args.sites, args.root)
