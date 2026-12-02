@@ -1,0 +1,51 @@
+# Publishes current/ to pshannon.net whenever it changes on main
+# (including every save from the web editor). Can also be run by hand from the Actions tab.
+#
+# One-time setup, in GitHub: Settings > Secrets and variables > Actions > New repository secret
+#   DEPLOY_SSH_KEY      private half of an SSH key whose public half is in ~/.ssh/authorized_keys on pshannon.net
+#   DEPLOY_KNOWN_HOSTS  output of:  ssh-keyscan pshannon.net
+#   DEPLOY_DEST         user@pshannon.net:public_html/pshannon.net/storymap   (same as DEST in current/makefile)
+# See current/EDITING.md for the step-by-step.
+
+name: Publish storymap
+
+on:
+  push:
+    branches: [main]
+    paths: ['current/**', '.github/workflows/publish-storymap.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: publish-storymap
+  cancel-in-progress: true        # several saves in a row: only the newest is published
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: current
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check sites.yaml
+        run: |
+          pip install --quiet pyyaml
+          python tools/check_sites.py data/sites.yaml
+
+      - name: Copy to pshannon.net
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_DEST: ${{ secrets.DEPLOY_DEST }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_DEST" ]; then
+            echo "::error::Deploy secrets are not set up yet (see current/EDITING.md, 'Publishing the editor')."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          rsync -rltR --chmod=D755,F644 -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            index.html scripts css/adaptive.css data/sites.yaml media editor \
+            "$DEPLOY_DEST/"

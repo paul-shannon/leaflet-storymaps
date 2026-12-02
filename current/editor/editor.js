@@ -1,8 +1,10 @@
-// Site editor for the storymap: edits data/sites.yaml through tools/editor_server.py.
+// Site editor for the storymap. Saves data/sites.yaml either through tools/editor_server.py
+// (make edit, on your own computer) or to the GitHub repository (the published editor).
 import {FIELDS, parseYaml, descriptionToHtml} from '../scripts/sites.js';
 import {sanitize} from '../scripts/detailView.js';
 import {config} from '../scripts/config.js';
-import {checkSite, checkFiles, forget, REGION} from './qc.js';
+import {checkSite, checkFiles, forget, forgetAll, REGION} from './qc.js';
+import {chooseBackend, ConflictError, GITHUB} from './backend.js';
 
 const $ = s => document.querySelector(s);
 const t = v => String(v ?? '').trim();
@@ -14,8 +16,8 @@ const state = {
   saved: new Map(),   // _id -> JSON of the last saved version
   savedOrder: '',     // _ids in saved order
   header: '',         // comment block at the top of sites.yaml, kept on save
-  mtime: null,
-  canSave: false,
+  backend: null,
+  version: null,      // file version we loaded (mtime locally, blob sha on GitHub)
   sel: -1,
   checks: new Map(),  // _id -> sync checks
   files: new Map()    // _id -> file checks
@@ -63,41 +65,48 @@ function changeCount() {
   return n;
 }
 
+const canSave = () => !!state.backend?.canSave;
+
 async function load() {
-  let text, res;
-  try {
-    res = await fetch('/api/sites', {cache: 'no-store'});
-    if (res.ok) { state.canSave = true; state.mtime = res.headers.get('X-Mtime'); }
-  } catch (e) { /* fall through */ }
-  if (!state.canSave) {
-    res = await fetch(`../${config.sitesPath}`, {cache: 'no-store'});
-    banner('Read-only: this page was not opened through the editor server, so changes cannot be saved. ' +
-           'In the storymap folder run <code>make edit</code> (or <code>python3 tools/editor_server.py</code>) and open the address it prints.');
-  }
-  if (!res.ok) throw new Error(`Could not read ${config.sitesPath} (HTTP ${res.status})`);
-  text = await res.text();
+  const {text, version} = await state.backend.load();
+  state.version = version;
   state.header = (text.match(/^(?:#.*\n|\s*\n)*/) || [''])[0].replace(/\s+$/, '') + '\n\n';
   state.sites = parseYaml(text).map(adopt);
+  state.files.clear();
+  forgetAll();
   markSaved();
-  loadMedia();
+  await loadMedia();
 }
 
 async function loadMedia() {
-  if (!state.canSave) return;
   try {
-    const files = await (await fetch('/api/media', {cache: 'no-store'})).json();
+    const files = await state.backend.listMedia();
     $('#mediaList').innerHTML = files.map(f => `<option value="${esc(f)}">`).join('');
   } catch (e) { /* the list is only a convenience */ }
 }
 
-function toYaml() {
-  const body = jsyaml.dump(state.sites.map(toPlain), {lineWidth: -1, noRefs: true, indent: 2})
-    .replace(/\n- /g, '\n\n- ');
+function toYaml(plains = state.sites.map(toPlain)) {
+  const body = jsyaml.dump(plains, {lineWidth: -1, noRefs: true, indent: 2}).replace(/\n- /g, '\n\n- ');
   return state.header + body;
 }
 
+// One-line summary of what changed, used as the commit message.
+function describeChanges() {
+  const ids = new Set(state.sites.map(s => s._id));
+  const parts = [];
+  for (const s of state.sites) {
+    const base = state.saved.get(s._id);
+    if (!base) parts.push(`add ${t(s.title)}`);
+    else if (base !== snapshot(s)) parts.push(`edit ${t(s.title)}`);
+  }
+  for (const [id, base] of state.saved) if (!ids.has(id)) parts.push(`delete ${JSON.parse(base).title}`);
+  if (!parts.length) parts.push('reorder sites');
+  const msg = `Storymap: ${parts.join('; ')}`;
+  return msg.length > 200 ? `${msg.slice(0, 197)}...` : msg;
+}
+
 async function save() {
-  if (!state.canSave) return;
+  if (!canSave()) return;
   runAllChecks();
   const errors = [];
   state.sites.forEach((s, i) => (state.checks.get(s._id) || []).filter(c => c.level === 'error')
@@ -111,19 +120,93 @@ async function save() {
   const text = toYaml();
   try { parseYaml(text); } catch (e) { return message('Could not save', `<p>${esc(e.message)}</p>`, {cancel: false}); }
   $('#saveBtn').disabled = true;
+  $('#status').textContent = 'Saving…';
   try {
-    const res = await fetch('/api/sites', {method: 'PUT', body: text,
-      headers: {'Content-Type': 'text/yaml; charset=utf-8', 'X-Base-Mtime': state.mtime || ''}});
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-    state.mtime = out.mtime;
+    const out = await state.backend.save(text, state.version, describeChanges());
+    state.version = out.version;
     markSaved();
-    banner(`Saved ${state.sites.length} sites. Reload the storymap to see the changes.` +
-           (out.backup ? ` The previous version is in data/backups/${esc(out.backup)}.` : ''), 'ok');
+    banner(`Saved ${state.sites.length} sites. ${out.note || ''}`, 'ok');
   } catch (e) {
-    banner(`Not saved: ${esc(e.message)}`, 'err');
+    if (e instanceof ConflictError) await resolveConflict();
+    else banner(`Not saved: ${esc(e.message)}`, 'err');
   }
   refreshStatus();
+  renderList();
+}
+
+// Someone else saved since we loaded. Re-apply our changes, site by site, on top of theirs.
+// Sites are matched by their title as it was when we loaded. If we both changed (or one deleted)
+// the same site, stop and let the person decide.
+async function resolveConflict() {
+  let remote;
+  try { remote = await state.backend.load(); } catch (e) { return banner(`Not saved: ${esc(e.message)}`, 'err'); }
+  const norm = r => JSON.stringify(toPlain(adopt(r)));
+  const merged = parseYaml(remote.text).map(r => JSON.parse(norm(r)));
+  const at = title => merged.findIndex(m => t(m.title).toLowerCase() === t(title).toLowerCase());
+  const problems = [];
+  const ids = new Set(state.sites.map(s => s._id));
+  for (const s of state.sites) {
+    const base = state.saved.get(s._id), mine = snapshot(s);
+    if (!base) {                                                   // I added it
+      if (at(s.title) >= 0) problems.push(`You added “${t(s.title)}”, and someone else added a site with the same title.`);
+      else merged.push(JSON.parse(mine));
+    } else if (base !== mine) {                                    // I changed it
+      const title = JSON.parse(base).title, k = at(title);
+      if (k < 0) problems.push(`You edited “${title}”, but someone else deleted or renamed it.`);
+      else if (JSON.stringify(merged[k]) === base) merged[k] = JSON.parse(mine);
+      else if (JSON.stringify(merged[k]) !== mine) problems.push(`You and someone else both edited “${title}”.`);
+    }
+  }
+  for (const [id, base] of state.saved) {
+    if (ids.has(id)) continue;                                     // I deleted it
+    const title = JSON.parse(base).title, k = at(title);
+    if (k < 0) continue;
+    if (JSON.stringify(merged[k]) === base) merged.splice(k, 1);
+    else problems.push(`You deleted “${title}”, but someone else edited it.`);
+  }
+  const mineYaml = toYaml();
+  const download = `<a href="${URL.createObjectURL(new Blob([mineYaml], {type: 'text/yaml'}))}" download="sites-my-version.yaml">download your version</a>`;
+  if (problems.length) {
+    const reload = await message('Someone else saved changes at the same time',
+      `<ul>${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+       <p>Your changes are not saved yet. You can ${download} as a file to copy text from, then reload to get the
+       latest version and redo those edits.</p>`, {ok: 'Reload (discard my changes)', cancelText: 'Keep editing'});
+    if (reload) await reloadFromSource();
+    return;
+  }
+  const order = state.sites.map(s => s._id).join(',') !== state.savedOrder ? '<p>Your change to the order of sites was not kept.</p>' : '';
+  const ok = await message('Someone else saved changes at the same time',
+    `<p>They changed different sites from you, so both sets of changes can be kept.</p>${order}
+     <p>Save the combined version?</p>`, {ok: 'Save combined version', cancelText: 'Not now'});
+  if (!ok) { banner(`Not saved. You can ${download}.`, 'err'); return; }
+  const text = toYaml(merged);
+  try {
+    const out = await state.backend.save(text, remote.version, describeChanges() + ' (merged)');
+    const selTitle = t(state.sites[state.sel]?.title);
+    state.version = out.version;
+    state.sites = merged.map(adopt);
+    state.files.clear();
+    markSaved();
+    runAllChecks();
+    const k = state.sites.findIndex(s => t(s.title) === selTitle);
+    select(k >= 0 ? k : 0);
+    banner(`Saved, combined with the other changes. ${out.note || ''}`, 'ok');
+    for (const s of state.sites) await runFileChecks(s);
+    renderList(); refreshStatus(); renderChecks();
+  } catch (e) {
+    banner(`Not saved: ${esc(e.message)}. You can ${download}.`, 'err');
+  }
+}
+
+async function reloadFromSource() {
+  const selTitle = t(state.sites[state.sel]?.title);
+  await load();
+  runAllChecks();
+  const k = state.sites.findIndex(s => t(s.title) === selTitle);
+  select(state.sites.length ? Math.max(k, 0) : -1);
+  refreshStatus();
+  for (const s of state.sites) await runFileChecks(s);
+  renderList(); refreshStatus(); renderChecks();
 }
 
 // ---------- checks ----------
@@ -135,7 +218,7 @@ function runAllChecks() {
 }
 
 async function runFileChecks(s) {
-  const out = await checkFiles({image: s.image, thumbnail: s.thumbnail});
+  const out = await checkFiles({image: s.image, thumbnail: s.thumbnail}, p => state.backend.fileInfo(p));
   state.files.set(s._id, out);
 }
 
@@ -162,7 +245,7 @@ function renderList() {
     const thumb = t(s.thumbnail) || t(s.image);
     const modified = state.saved.get(s._id) !== snapshot(s);
     li.innerHTML = `
-      <img src="${thumb ? `../${esc(thumb)}` : ''}" alt="" onerror="this.removeAttribute('src')">
+      <img src="${thumb ? esc(state.backend.url(thumb)) : ''}" alt="" onerror="this.style.visibility='hidden'">
       <div><div class="t"><span class="num">${i + 1}</span>${esc(t(s.title) || '(untitled)')}${modified ? ' <span class="mod" title="Unsaved changes">•</span>' : ''}</div>
            <div class="a">${esc(t(s.artist) || s.categories.join(', '))}</div></div>
       <div class="badges">${nErr ? `<span class="badge error" title="${nErr} error(s)">${nErr}</span>` : ''}${nWarn ? `<span class="badge warning" title="${nWarn} warning(s)">${nWarn}</span>` : ''}</div>`;
@@ -179,9 +262,10 @@ function renderList() {
 function refreshStatus() {
   const n = changeCount();
   const st = $('#status');
-  st.textContent = !state.canSave ? 'Read-only' : n ? `${n} unsaved change${n > 1 ? 's' : ''}` : 'All changes saved';
+  st.textContent = !canSave() ? (n ? `${n} unsaved change${n > 1 ? 's' : ''} (read-only)` : 'Read-only')
+    : n ? `${n} unsaved change${n > 1 ? 's' : ''}` : 'All changes saved';
   st.classList.toggle('dirty', n > 0);
-  $('#saveBtn').disabled = !state.canSave || !n;
+  $('#saveBtn').disabled = !canSave() || !n;
   let e = 0, w = 0;
   state.sites.forEach(s => allChecks(s).forEach(c => { if (c.level === 'error') e++; else if (c.level === 'warning') w++; }));
   const sum = $('#summary');
@@ -401,7 +485,7 @@ function showImg(img, path) {
   img.classList.remove('broken');
   if (!path) { img.removeAttribute('src'); return; }
   img.onerror = () => img.classList.add('broken');
-  img.src = /^https?:/i.test(path) ? path : `../${path}`;
+  img.src = /^https?:/i.test(path) ? path : state.backend.url(path);
 }
 
 function updateImages() {
@@ -425,11 +509,8 @@ async function resized(file, max) {
 async function uploadAs(blob, base, suffix) {
   for (let n = 1; n < 100; n++) {
     const name = `${base}${n > 1 ? `-${n}` : ''}${suffix}.jpg`;
-    const res = await fetch(`/api/upload?name=${encodeURIComponent(name)}`, {method: 'POST', body: blob});
-    if (res.status === 409) continue;                      // name taken: never overwrite existing media
-    const out = await res.json();
-    if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-    return out.path;
+    const path = await state.backend.upload(name, blob);
+    if (path) return path;                                 // null = name taken: never overwrite existing media
   }
   throw new Error('Could not find a free file name');
 }
@@ -439,7 +520,7 @@ $('#upload').addEventListener('change', async e => {
   e.target.value = '';
   if (!file) return;
   const status = $('#uploadStatus');
-  if (!state.canSave) { status.textContent = 'Uploading needs the editor server (make edit).'; return; }
+  if (!canSave()) { status.textContent = 'Sign in to upload images.'; return; }
   const s = state.sites[state.sel];
   const base = (file.name.replace(/\.[^.]+$/, '') || t(s.title) || 'image')
     .normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'image';
@@ -572,10 +653,12 @@ function banner(html, kind = '') {
 }
 
 const dlg = $('#msgDialog');
-function message(title, html, {cancel = true} = {}) {
+function message(title, html, {cancel = true, ok = 'OK', cancelText = 'Cancel'} = {}) {
   $('#msgTitle').textContent = title;
   $('#msgBody').innerHTML = html;
   $('#msgCancel').hidden = !cancel;
+  $('#msgOk').textContent = ok;
+  $('#msgCancel').textContent = cancelText;
   dlg.showModal();
   return new Promise(resolve => {
     const done = v => { dlg.close(); resolve(v); };
@@ -594,9 +677,65 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('beforeunload', e => { if (changeCount()) { e.preventDefault(); e.returnValue = ''; } });
 
+// ---------- signing in (GitHub mode) ----------
+
+function renderAccount() {
+  const b = state.backend, box = $('#account');
+  if (b.mode === 'local') {
+    box.innerHTML = '<span class="hint">Local editor: saves to this computer</span>';
+    return;
+  }
+  if (b.user && b.canSave) {
+    box.innerHTML = `<span class="hint">Signed in as <strong>${esc(b.user)}</strong></span>
+      <button type="button" class="btn small" id="signOutBtn">Sign out</button>`;
+    $('#signOutBtn').addEventListener('click', () => {
+      if (changeCount() && !confirm('You have unsaved changes. Sign out anyway? They stay on this page but cannot be saved until you sign in again.')) return;
+      b.signOut(); renderAccount(); refreshStatus();
+      banner('Signed out. The token is removed from this browser.');
+    });
+  } else {
+    box.innerHTML = '<button type="button" class="btn" id="signInBtn">Sign in to edit</button>';
+    $('#signInBtn').addEventListener('click', openSignIn);
+  }
+}
+
+function openSignIn() {
+  const d = $('#signInDialog');
+  $('#tokenInput').value = '';
+  $('#signInError').textContent = '';
+  d.showModal();
+  $('#tokenInput').focus();
+}
+
+$('#signInForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const token = t($('#tokenInput').value);
+  if (!token) return;
+  const btn = $('#signInGo');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    await state.backend.signIn(token, $('#rememberToken').checked);
+    $('#signInDialog').close();
+    $('#banner').hidden = true;
+    renderAccount(); refreshStatus();
+  } catch (err) {
+    $('#signInError').textContent = err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign in';
+  }
+});
+$('#signInCancel').addEventListener('click', () => $('#signInDialog').close());
+
 // ---------- start ----------
 
 try {
+  state.backend = await chooseBackend();
+  document.body.dataset.mode = state.backend.mode;
+  $('#repoLink').href = `https://github.com/${GITHUB.owner}/${GITHUB.repo}/commits/${GITHUB.branch}/${GITHUB.dir}/${GITHUB.sitesPath}`;
+  if (state.backend.mode === 'github') {
+    try { await state.backend.init(); } catch (e) { banner(esc(e.message), 'err'); }
+  }
+  renderAccount();
   await load();
   runAllChecks();
   renderList();

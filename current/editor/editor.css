@@ -122,3 +122,9 @@ dialog ul { padding-left: 20px; max-height: 50vh; overflow-y: auto; }
   .desc-grid { grid-template-columns: 1fr; }
   .preview { position: static; }
 }
+
+.account { display: flex; align-items: center; gap: 8px; }
+body:not([data-mode=github]) .github-only { display: none; }
+.sign-in-error { color: var(--err); min-height: 1.2em; }
+#signInDialog details { margin: 10px 0; font-size: 14px; }
+#signInDialog summary { cursor: pointer; color: var(--accent); }

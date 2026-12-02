@@ -124,25 +124,23 @@ export function checkSite(site, i, all, knownCategories = new Set()) {
   return out;
 }
 
-// Image files: exists? how heavy? Cached per path; call forget(path) after an upload.
+// Image files: exists? how heavy? `fileInfo(path)` -> {ok, bytes} comes from the backend.
+// Results are cached per path; call forget(path) after an upload.
 const fileCache = new Map();
 export function forget(path) { fileCache.delete(path); }
-async function probe(path) {
-  if (!fileCache.has(path)) {
-    fileCache.set(path, fetch(`../${path}`, {method: 'HEAD', cache: 'no-store'})
-      .then(r => ({ok: r.ok, bytes: Number(r.headers.get('Content-Length') || 0)}))
-      .catch(() => ({ok: false, bytes: 0})));
-  }
+export function forgetAll() { fileCache.clear(); }
+function probe(path, fileInfo) {
+  if (!fileCache.has(path)) fileCache.set(path, fileInfo(path).catch(() => ({ok: false, bytes: 0})));
   return fileCache.get(path);
 }
 
-export async function checkFiles(site) {
+export async function checkFiles(site, fileInfo) {
   const out = [];
   for (const field of ['image', 'thumbnail']) {
     const p = t(site[field]);
     if (!p) continue;
     if (/^https?:\/\//i.test(p)) { out.push({level: 'note', field, msg: 'Image is on another website: it may disappear or change.'}); continue; }
-    const r = await probe(p);
+    const r = await probe(p, fileInfo);
     if (!r.ok) out.push({level: 'warning', field, msg: `File not found: ${p}`});
     else if (field === 'image' && r.bytes > HEAVY_IMAGE)
       out.push({level: 'warning', field, msg: `Image is ${(r.bytes / 1024 / 1024).toFixed(1)} MB: slow on phones. Re-upload it here to shrink it.`});

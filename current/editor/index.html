@@ -9,7 +9,8 @@
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"
+    integrity="sha384-+pxiN6T7yvpryuJmE1gM9PX7yQit15auDb+ZwwvJOd/4be2Cie5/IuVXgQb/S9du" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="editor.css">
 </head>
 <body>
@@ -18,6 +19,8 @@
   <span id="status" class="status" role="status"></span>
   <button id="summary" type="button" class="summary" hidden></button>
   <span class="spacer"></span>
+  <span id="account" class="account"></span>
+  <a id="repoLink" class="btn github-only" target="_blank" rel="noopener" title="Every save, who made it, and older versions">History ↗</a>
   <a href="../index.html" target="storymap" class="btn">Open storymap ↗</a>
   <button id="saveBtn" type="button" class="btn primary" disabled>Save</button>
 </header>
@@ -155,6 +158,34 @@
     <button type="button" id="msgCancel" class="btn">Cancel</button>
     <button type="button" id="msgOk" class="btn primary">OK</button>
   </div>
+</dialog>
+
+<dialog id="signInDialog" aria-labelledby="signInTitle">
+  <form id="signInForm">
+    <h2 id="signInTitle">Sign in with a GitHub token</h2>
+    <p>Saving writes to the <code>paul-shannon/leaflet-storymaps</code> repository on GitHub, so the editor
+      needs a token from your GitHub account. You only do this once per computer.</p>
+    <details>
+      <summary>How to get a token</summary>
+      <p><strong>Paul</strong> (owner of the repository): create a
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>,
+        Repository access: <em>Only select repositories → leaflet-storymaps</em>,
+        Permissions: <em>Contents → Read and write</em>.</p>
+      <p><strong>Collaborators</strong> (e.g. Crisca): fine-grained tokens can't write to someone else's repository, so create a
+        <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=Storymap%20editor" target="_blank" rel="noopener">classic token</a>
+        with only the <em>public_repo</em> box ticked. You must already have accepted the collaborator invitation.</p>
+      <p>Either way, pick an expiration (a year is fine), then copy the token; GitHub shows it only once.</p>
+    </details>
+    <label class="field">Token
+      <input id="tokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… or ghp_…"></label>
+    <label class="hint"><input id="rememberToken" type="checkbox" checked> Remember on this computer
+      (untick on a shared computer)</label>
+    <p id="signInError" class="sign-in-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="signInCancel" class="btn">Cancel</button>
+      <button type="submit" id="signInGo" class="btn primary">Sign in</button>
+    </div>
+  </form>
 </dialog>
 
 <script type="module" src="editor.js"></script>

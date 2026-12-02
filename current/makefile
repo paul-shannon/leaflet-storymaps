@@ -40,3 +40,4 @@ publish:
 	rsync -a data/sites.yaml $(DEST)/data/
 	rsync css/adaptive.css $(DEST)/css/adaptive.css
 	rsync -a media/ $(DEST)/media/
+	rsync -a editor/ $(DEST)/editor/
