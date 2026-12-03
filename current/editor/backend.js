@@ -20,11 +20,14 @@ export class ConflictError extends Error {}
 export class LocalBackend {
   constructor() { this.mode = 'local'; this.canSave = true; this.user = null; }
 
+  // Local mode only on this computer, and only if the editor server answers (it sends X-Mtime).
+  // Some web hosts answer unknown addresses with a "not found" page and status 200, so status alone is not enough.
   static async detect() {
     if (new URLSearchParams(location.search).has('github')) return null;     // ?github forces GitHub mode
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return null;
     try {
       const res = await fetch('/api/sites', {cache: 'no-store'});
-      return res.ok ? new LocalBackend() : null;
+      return res.ok && res.headers.get('X-Mtime') ? new LocalBackend() : null;
     } catch (e) { return null; }
   }
 
