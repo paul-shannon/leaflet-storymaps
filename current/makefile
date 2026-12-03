@@ -35,7 +35,7 @@ view-remote:
 DEST=paulshannnon@pshannon.net:public_html/pshannon.net/storymap
 
 publish:
-	scp index.html $(DEST)/
+	scp index.html .htaccess $(DEST)/
 	rsync -a scripts/ $(DEST)/scripts
 	rsync -a data/sites.yaml $(DEST)/data/
 	rsync css/adaptive.css $(DEST)/css/adaptive.css

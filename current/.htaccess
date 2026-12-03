@@ -1,0 +1,12 @@
+# Make browsers check for a newer copy of the page, scripts, styles and site list on every visit.
+# (The check is a cheap "not modified" reply when nothing changed.) Without this, a visitor can end up
+# with a new index.html and an old cached script after an update. Each block does nothing if the host
+# lacks that Apache module, so it can't break the site.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|yaml)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_mime.c>
+  AddType "text/yaml; charset=utf-8" .yaml
+</IfModule>

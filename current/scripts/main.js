@@ -1,9 +1,9 @@
-import {config} from './config.js';
+import {config} from './config.js?v=2';
 import {StoryMarker} from './storyMarker.js';
-import {DetailView} from './detailView.js';
+import {DetailView} from './detailView.js?v=2';
 import {Layout} from './layout.js';
 import {addLocateControl} from './locate.js';
-import {loadSites} from './sites.js';
+import {loadSites} from './sites.js?v=2';
 
 export class Main {
   constructor() {

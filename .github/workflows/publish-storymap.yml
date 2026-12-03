@@ -47,5 +47,5 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           rsync -rltR --chmod=D755,F644 -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
-            index.html scripts css/adaptive.css data/sites.yaml media editor \
+            index.html .htaccess scripts css/adaptive.css data/sites.yaml media editor \
             "$DEPLOY_DEST/"
