@@ -260,6 +260,7 @@
   lng: -122.270188
   image: media/IMG_3039.jpg
   thumbnail: media/IMG_3039-thumb.jpg
+  thumbnailCrop: top
   alt: lichen dappled crows
   credit: artist unknown
   permission: assumed
@@ -269,5 +270,5 @@
 
     <ul>
     <li>abracadabra</li>
-    <li>boolinkski</li>
+    <li>boolinkskip</li>
     </ul>
