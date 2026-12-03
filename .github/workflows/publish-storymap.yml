@@ -44,8 +44,20 @@ jobs:
             exit 1
           fi
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          rsync -rltR --chmod=D755,F644 -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+          # Show what will be used, so it can be compared with the key and login that work from your Mac.
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null || ! ssh-keygen -l -f ~/.ssh/deploy_key; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid private key. Paste the whole file ~/.ssh/storymap_deploy (not the .pub), including the BEGIN and END lines."
+            exit 1
+          fi
+          echo "Connecting as: ${DEPLOY_DEST%%:*}"
+          echo "Copying into:  ${DEPLOY_DEST#*:}"
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          if ! $SSH "${DEPLOY_DEST%%:*}" true; then
+            echo "::error::pshannon.net refused the deploy key for ${DEPLOY_DEST%%:*}. Compare the fingerprint above with: ssh-keygen -l -f ~/.ssh/storymap_deploy, and the login with the one that works from your Mac."
+            exit 1
+          fi
+          rsync -rltR --itemize-changes --chmod=D755,F644 -e "$SSH" \
             index.html .htaccess scripts css/adaptive.css data/sites.yaml media editor \
             "$DEPLOY_DEST/"
