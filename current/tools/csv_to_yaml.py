@@ -91,6 +91,7 @@ HEADER = """\
 #                    HTML is allowed: <a href="...">, <em>, <strong>, <ul>/<li>, <blockquote>.
 #   categories       a list; each one becomes a filter button
 #   image/thumbnail  paths relative to index.html (thumbnail falls back to image)
+#   thumbnailCrop    top | upper | center | lower | bottom: the part of the picture the small cards show
 # Edit by hand or with the site editor (make edit).
 
 """

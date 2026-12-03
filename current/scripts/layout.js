@@ -64,6 +64,7 @@ export class Layout {
     if (document.body.dataset.layout === 'panel') this.setSheet('peek');   // keep the map and card visible
     const p = $('#preview');
     p.querySelector('img').src = site.thumbnail;
+    p.querySelector('img').style.objectPosition = site.crop;
     p.querySelector('strong').textContent = site.title;
     p.querySelector('span').textContent = site.artist;
     p.hidden = false;

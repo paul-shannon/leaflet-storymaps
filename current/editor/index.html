@@ -103,6 +103,22 @@
               <input name="thumbnail" type="text" list="mediaList" placeholder="media/name-thumb.jpg"></label>
             <img id="thumbPreview" class="img-preview thumb" alt="">
           </div>
+          <div class="img-col">
+            <label class="field" data-field="thumbnailCrop">Thumbnail crop
+              <span class="hint">which part of the picture the gallery card and map preview show</span>
+              <select name="thumbnailCrop">
+                <option value="">Center (default)</option>
+                <option value="top">Top</option>
+                <option value="upper">Upper</option>
+                <option value="lower">Lower</option>
+                <option value="bottom">Bottom</option>
+              </select></label>
+            <div class="crop-previews" aria-label="How the thumbnail will be cropped">
+              <figure><img id="cropCard" alt=""><figcaption>Gallery card</figcaption></figure>
+              <figure><img id="cropCardNarrow" alt=""><figcaption>Gallery card, phone</figcaption></figure>
+              <figure><img id="cropSquare" alt=""><figcaption>Map preview</figcaption></figure>
+            </div>
+          </div>
         </div>
         <label class="upload btn">Upload a new image…
           <input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
@@ -188,6 +204,6 @@
   </form>
 </dialog>
 
-<script type="module" src="editor.js"></script>
+<script type="module" src="editor.js?v=2"></script>
 </body>
 </html>

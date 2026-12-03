@@ -1,9 +1,9 @@
 // Site editor for the storymap. Saves data/sites.yaml either through tools/editor_server.py
 // (make edit, on your own computer) or to the GitHub repository (the published editor).
-import {FIELDS, parseYaml, descriptionToHtml} from '../scripts/sites.js';
+import {FIELDS, CROPS, parseYaml, descriptionToHtml} from '../scripts/sites.js?v=3';
 import {sanitize} from '../scripts/detailView.js';
 import {config} from '../scripts/config.js';
-import {checkSite, checkFiles, forget, forgetAll, REGION} from './qc.js';
+import {checkSite, checkFiles, forget, forgetAll, REGION} from './qc.js?v=2';
 import {chooseBackend, ConflictError, GITHUB} from './backend.js';
 
 const $ = s => document.querySelector(s);
@@ -328,7 +328,7 @@ form.addEventListener('input', e => {
   if (el.name === 'title' || el.name === 'artist') { updateTitle(); updatePreview(); }
   if (el.name === 'description') updatePreview();
   if (el.name === 'lat' || el.name === 'lng') placePin(false);
-  if (el.name === 'image' || el.name === 'thumbnail') { updateImages(); updatePreview(); }
+  if (el.name === 'image' || el.name === 'thumbnail' || el.name === 'thumbnailCrop') { updateImages(); updatePreview(); }
   changed({files: el.name === 'image' || el.name === 'thumbnail'});
 });
 form.addEventListener('submit', e => e.preventDefault());
@@ -490,8 +490,14 @@ function showImg(img, path) {
 
 function updateImages() {
   const s = state.sites[state.sel];
+  const thumb = t(s.thumbnail) || t(s.image);
   showImg($('#imgPreview'), t(s.image));
-  showImg($('#thumbPreview'), t(s.thumbnail) || t(s.image));
+  showImg($('#thumbPreview'), thumb);
+  const pos = CROPS[t(s.thumbnailCrop)] || CROPS.center;
+  for (const id of ['#cropCard', '#cropCardNarrow', '#cropSquare']) {
+    showImg($(id), thumb);
+    $(id).style.objectPosition = pos;
+  }
 }
 
 async function resized(file, max) {

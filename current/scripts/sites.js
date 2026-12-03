@@ -4,8 +4,12 @@
 const clean = v => String(v ?? '').trim();
 const BLOCK_START = /^<(p|ul|ol|blockquote|div|h[1-6]|table)[\s>]/i;
 
-export const FIELDS = ['title', 'artist', 'categories', 'lat', 'lng', 'image', 'thumbnail',
+export const FIELDS = ['title', 'artist', 'categories', 'lat', 'lng', 'image', 'thumbnail', 'thumbnailCrop',
                        'alt', 'credit', 'permission', 'description'];
+
+// Which part of the picture a small square or wide thumbnail keeps (CSS object-position).
+// Tall photos usually need "top" or "upper" so heads aren't cut off.
+export const CROPS = {top: '50% 0%', upper: '50% 25%', center: '50% 50%', lower: '50% 75%', bottom: '50% 100%'};
 
 // Description text -> HTML. A blank line starts a new paragraph, a single line break becomes <br>.
 // A block that already starts with a block tag (<p>, <ul>, <blockquote>, ...) is passed through.
@@ -35,6 +39,7 @@ export function toSite(r) {
     description: descriptionToHtml(r.description),
     image,
     thumbnail: clean(r.thumbnail) || image,
+    crop: CROPS[clean(r.thumbnailCrop).toLowerCase()] || CROPS.center,
     artist: clean(r.artist),
     categories: cats.map(clean).filter(Boolean),
     alt: clean(r.alt),

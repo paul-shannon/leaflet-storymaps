@@ -45,6 +45,8 @@ Both versions work the same way. In the editor you can:
   with *Move up / Move down*. The order is the gallery order on the map.
 - Set the **location** by clicking the map, dragging the pin, searching an address, or pasting
   `47.5605, -122.2873` (as copied from Google Maps) into the latitude box.
+- **Thumbnail crop**: gallery cards are short and wide, so tall photos lose their top and bottom.
+  Pick *Top* or *Upper* to keep heads in view; the card-shaped previews show the result.
 - **Upload an image**: it is resized to 1600 px with a 400 px thumbnail, location metadata is
   stripped, and both are saved in `media/` (existing files are never overwritten).
 - Write the **description** with a live preview that uses exactly the same rendering as the map.

@@ -3,6 +3,7 @@
 //   warning - saved, but probably a mistake
 //   note    - worth a look
 import {ALLOWED} from '../scripts/detailView.js';
+import {CROPS} from '../scripts/sites.js?v=3';
 
 // Rough box around the area the storymap covers; sites outside it get a warning.
 export const REGION = {name: 'the Puget Sound area', south: 46.7, north: 48.6, west: -123.6, east: -121.0};
@@ -114,6 +115,9 @@ export function checkSite(site, i, all, knownCategories = new Set()) {
   if (new Set(cats.map(c => c.toLowerCase())).size !== cats.length)
     out.push({level: 'warning', field: 'categories', msg: 'The same category is listed twice.'});
 
+  const crop = t(site.thumbnailCrop);
+  if (crop && !CROPS[crop]) out.push({level: 'warning', field: 'thumbnailCrop',
+    msg: `Thumbnail crop "${crop}" is not one of: ${Object.keys(CROPS).join(', ')}. The map will use center.`});
   if (!t(site.image)) out.push({level: 'warning', field: 'image', msg: 'No image: the gallery card and detail view will be blank.'});
   if (t(site.image) && !t(site.alt)) out.push({level: 'note', field: 'alt',
     msg: 'No alt text: screen readers will only hear the title. One sentence describing the image helps.'});

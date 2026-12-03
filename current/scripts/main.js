@@ -1,9 +1,9 @@
 import {config} from './config.js?v=2';
 import {StoryMarker} from './storyMarker.js';
 import {DetailView} from './detailView.js?v=2';
-import {Layout} from './layout.js';
+import {Layout} from './layout.js?v=3';
 import {addLocateControl} from './locate.js';
-import {loadSites} from './sites.js?v=2';
+import {loadSites} from './sites.js?v=3';
 
 export class Main {
   constructor() {
@@ -91,6 +91,7 @@ export class Main {
     const img = document.createElement('img');
     img.className = 'thumbnail';
     img.src = s.thumbnail;
+    img.style.objectPosition = s.crop;
     img.alt = '';                      // the title below names the work
     img.loading = 'lazy';
     const t = document.createElement('span');
