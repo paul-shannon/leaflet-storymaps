@@ -79,6 +79,9 @@ dialog button { min-height: 44px; }
     border: 2px solid rgba(0,0,0,.4); border-radius: 6px; font: inherit; cursor: pointer; }
   .grid-container { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "header" "navbar" "map"; }
   #artwork-wrapper, #map { grid-area: map; }
+  /* room beside the map where a finger can scroll the page instead of panning the map (32px each side
+     with the page's 10px padding); the expanded map below still goes edge to edge */
+  #map { margin-inline: 22px; }
 
   /* toggle layout: Map | Gallery switch */
   body[data-layout="toggle"] .grid-container { grid-template-rows: auto auto auto minmax(0, 1fr);
@@ -117,6 +120,7 @@ dialog button { min-height: 44px; }
   body.map-full #header, body.map-full #navbar, body.map-full #viewToggle, body.map-full #artwork-wrapper { display: none; }
   body.map-full #preview { bottom: calc(8px + env(safe-area-inset-bottom)); }
   body.map-full .leaflet-bottom { margin-bottom: 0; }
+  body.map-full #map { margin-inline: 0; }
 }
 
 /* Step 5: markers and map buttons */
