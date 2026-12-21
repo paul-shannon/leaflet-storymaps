@@ -109,7 +109,8 @@ dialog button { min-height: 44px; }
   .sheet-handle button + button { border-left: 1px solid #ccc; }
   .sheet-handle button[hidden] { display: none; }
   body[data-layout="panel"][data-sheet="peek"] #artwork { display: none; }
-  body[data-layout="panel"] .leaflet-bottom { margin-bottom: 4rem; }
+  /* end the map just above the collapsed gallery bar (4rem), so its rounded bottom corners show */
+  body[data-layout="panel"] .grid-container { padding-bottom: calc(4rem + 8px); }
 
   /* preview card after a marker tap */
   #preview { position: fixed; z-index: 850; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
@@ -125,6 +126,7 @@ dialog button { min-height: 44px; }
   body.map-full #header, body.map-full #navbar, body.map-full #viewToggle, body.map-full #artwork-wrapper { display: none; }
   body.map-full #preview { bottom: calc(8px + env(safe-area-inset-bottom)); }
   body.map-full .leaflet-bottom { margin-bottom: 0; }
+  body.map-full .grid-container { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   body.map-full #map { margin-inline: 0; }
 
   /* map buttons on phones: just "Expand map" until the map is expanded (pinch to zoom meanwhile), then all of
