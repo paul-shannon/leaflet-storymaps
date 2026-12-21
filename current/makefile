@@ -26,7 +26,7 @@ EDIT_PORT = 6882
 # local site editor: add, edit, delete sites in data/sites.yaml (Ctrl-C to stop)
 edit:
 	@(sleep 1; open http://localhost:$(EDIT_PORT)/editor/) &
-	python3 tools/editor_server.py --port $(EDIT_PORT)
+	python3 tools/editor_server.py --port $(EDIT_PORT) &
 
 view:
 	open http://localhost:$(PORT)/index.html
