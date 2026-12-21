@@ -45,7 +45,10 @@
   </div>
 
   <div id="artwork-wrapper">
-    <button id="sheetHandle" class="sheet-handle" type="button" aria-expanded="false" aria-controls="artwork">Show gallery</button>
+    <div class="sheet-handle">
+      <button id="sheetHandle" type="button" aria-expanded="false" aria-controls="artwork">Show gallery</button>
+      <button id="sheetHide" type="button" aria-controls="artwork" hidden>Hide gallery</button>
+    </div>
     <div id="artwork">
       <div id="thumbnail-grid" class="thumbnail-grid-container"></div>
     </div>

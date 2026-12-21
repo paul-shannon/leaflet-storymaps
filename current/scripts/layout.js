@@ -5,8 +5,10 @@ import {config} from './config.js';
 const KEY = 'artTourLayout';
 const VALID = ['panel', 'toggle'];
 const $ = s => document.querySelector(s);
-const NEXT = {peek: 'half', half: 'full', full: 'peek'};
-const HANDLE = {peek: 'Show gallery', half: 'Make gallery taller', full: 'Hide gallery'};
+// The gallery bar's main button steps the sheet: peek -> half -> full -> half ...; "Hide gallery" sits beside it
+// whenever the gallery is open.
+const NEXT = {peek: 'half', half: 'full', full: 'half'};
+const HANDLE = {peek: 'Show gallery', half: 'Make gallery taller', full: 'Make gallery shorter'};
 
 export class Layout {
   constructor(map, onOpen) {
@@ -22,6 +24,7 @@ export class Layout {
     this.setView('map');
 
     $('#sheetHandle').addEventListener('click', () => this.setSheet(NEXT[document.body.dataset.sheet]));
+    $('#sheetHide').addEventListener('click', () => this.setSheet('peek'));
     document.querySelectorAll('#viewToggle [data-view]')
       .forEach(b => b.addEventListener('click', () => this.setView(b.dataset.view)));
     document.querySelectorAll('input[name="layout"]').forEach(r => r.addEventListener('change', () => {
@@ -48,6 +51,7 @@ export class Layout {
     const h = $('#sheetHandle');
     h.textContent = HANDLE[state];
     h.setAttribute('aria-expanded', String(state !== 'peek'));
+    $('#sheetHide').hidden = state === 'peek';
     this.refresh();
   }
 

@@ -98,11 +98,16 @@ dialog button { min-height: 44px; }
   body[data-layout="panel"] { --sheet-h: 4rem; }
   body[data-layout="panel"][data-sheet="half"] { --sheet-h: 50vh; --sheet-h: 50dvh; }
   body[data-layout="panel"][data-sheet="full"] { --sheet-h: calc(100vh - 3.5rem); --sheet-h: calc(100dvh - 3.5rem); }
-  body[data-layout="panel"] #artwork-wrapper { position: fixed; z-index: 900; left: 0; right: 0; bottom: 0;
+  body[data-layout="panel"] #artwork-wrapper { position: fixed; z-index: 1100;   /* above Leaflet's controls (1000) */ left: 0; right: 0; bottom: 0;
     flex-direction: column; height: var(--sheet-h); border-width: 1px 0 0; border-radius: 14px 14px 0 0;
     background: #f8f8f8; padding-bottom: env(safe-area-inset-bottom); }
-  body[data-layout="panel"] .sheet-handle { display: block; flex: none; width: 100%; min-height: 56px; border: 0;
-    border-bottom: 1px solid #ccc; background: white; font: inherit; font-weight: bold; cursor: pointer; }
+  /* the gallery bar: "Show gallery"; once open, "Make gallery taller/shorter" and "Hide gallery" side by side */
+  body[data-layout="panel"] .sheet-handle { display: flex; flex: none; width: 100%; min-height: 56px;
+    border-bottom: 1px solid #ccc; background: white; border-radius: 14px 14px 0 0; overflow: hidden; }
+  .sheet-handle button { flex: 1; min-height: 56px; border: 0; background: none; font: inherit; font-weight: bold;
+    color: inherit; cursor: pointer; }
+  .sheet-handle button + button { border-left: 1px solid #ccc; }
+  .sheet-handle button[hidden] { display: none; }
   body[data-layout="panel"][data-sheet="peek"] #artwork { display: none; }
   body[data-layout="panel"] .leaflet-bottom { margin-bottom: 4rem; }
 
@@ -121,6 +126,11 @@ dialog button { min-height: 44px; }
   body.map-full #preview { bottom: calc(8px + env(safe-area-inset-bottom)); }
   body.map-full .leaflet-bottom { margin-bottom: 0; }
   body.map-full #map { margin-inline: 0; }
+
+  /* map buttons on phones: just "Expand map" until the map is expanded (pinch to zoom meanwhile), then all of
+     them; and none while the gallery is open, so nothing floats over it */
+  body:not(.map-full) .leaflet-control-zoom, body:not(.map-full) .map-locate { display: none; }
+  body[data-layout="panel"]:not(.map-full):not([data-sheet="peek"]) .leaflet-top { display: none; }
 }
 
 /* Step 5: markers and map buttons */
